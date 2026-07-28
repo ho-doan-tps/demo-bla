@@ -1,0 +1,14 @@
+step:
+  id: adapter-api/github-find-pr
+  version: 1.0.0
+  input:
+    required:
+      github_api_base: {type: string}
+      github_owner: {type: string}
+      github_repo: {type: string}
+      github_token: {type: string}
+      source_branch: {type: string}
+      target_branch: {type: string}
+  run:
+    type: http
+    method: GET

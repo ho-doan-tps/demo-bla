@@ -1,0 +1,9 @@
+step:
+  id: adapter-cli/file-edit
+  version: 1.0.0
+  input:
+    required:
+      repository: {type: string}
+      readme_append: {type: string}
+  run:
+    type: file-edit
