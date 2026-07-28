@@ -1,1 +1,2 @@
 # Demo
+\n## Demo Weather Task\n\n- **Task ID:** MW06-51-28.7\n- **Weather:** 28.7°C, Code 51 (light rain).\n- This demo demonstrates how weather data can be embedded into project documentation without affecting runtime behavior.\n
