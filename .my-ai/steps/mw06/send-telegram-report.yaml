@@ -1,0 +1,17 @@
+step:
+  id: adapter-api/telegram-send
+  version: 1.0.0
+  input:
+    required:
+      telegram_api_base: {type: string}
+      telegram_bot_token: {type: string}
+      telegram_chat_id: {type: string}
+      telegram_prefix: {type: string}
+      task_id: {type: string}
+      title: {type: string}
+      source_branch: {type: string}
+      commit_sha: {type: string}
+      pr_url: {type: string}
+  run:
+    type: http
+    method: POST

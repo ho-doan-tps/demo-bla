@@ -1,0 +1,6 @@
+step:
+  id: mw06/done
+  version: 1.0.0
+  input: {}
+  run:
+    type: terminal

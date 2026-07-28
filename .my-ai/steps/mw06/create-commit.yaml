@@ -1,0 +1,10 @@
+step:
+  id: adapter-cli/git-commit
+  version: 1.0.0
+  input:
+    required:
+      repository: {type: string}
+      commit_title: {type: string}
+  run:
+    type: command
+    executable: git

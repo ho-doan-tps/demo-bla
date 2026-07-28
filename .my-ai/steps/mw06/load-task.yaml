@@ -1,0 +1,16 @@
+step:
+  id: mw06/load-task
+  version: 1.0.0
+  input:
+    required:
+      task_id: {type: string}
+      title: {type: string}
+      source_branch: {type: string}
+      target_branch: {type: string}
+      commit_title: {type: string}
+      readme_append: {type: string}
+      pr_title: {type: string}
+      pr_body: {type: string}
+      telegram_prefix: {type: string}
+  run:
+    type: local-fixture

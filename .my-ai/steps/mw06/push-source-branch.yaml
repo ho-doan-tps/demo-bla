@@ -1,0 +1,10 @@
+step:
+  id: adapter-cli/git-push
+  version: 1.0.0
+  input:
+    required:
+      repository: {type: string}
+      source_branch: {type: string}
+  run:
+    type: command
+    executable: git
