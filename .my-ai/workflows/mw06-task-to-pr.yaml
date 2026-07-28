@@ -1,0 +1,56 @@
+version: 1
+name: mw06-task-to-pr
+description: >-
+  Live task-to-PR delivery. Only the task request is fixture data; Git, GitHub,
+  and Telegram calls are real and require explicit live opt-in.
+live_guard:
+  required: MW06_LIVE=true
+  external_write_guard: MW06_ALLOW_EXTERNAL_WRITES=true
+inputs:
+  task_path:
+    type: string
+    default: demo/.my-ai/tasks/mw06-mock-task.yaml
+  repository_path:
+    type: string
+    required: true
+  github_api_base:
+    type: string
+    required: true
+  github_owner:
+    type: string
+    required: true
+  github_repo:
+    type: string
+    required: true
+  telegram_api_base:
+    type: string
+    required: true
+  telegram_chat_id:
+    type: string
+    required: true
+steps:
+  - id: load_mock_task
+    adapter: local-fixture
+  - id: check_out_source_branch
+    adapter: adapter-cli
+    depends_on: [load_mock_task]
+  - id: apply_readme_change
+    adapter: local-file-edit
+    depends_on: [check_out_source_branch]
+  - id: create_commit
+    adapter: adapter-cli
+    depends_on: [apply_readme_change]
+  - id: push_source_branch
+    adapter: adapter-cli
+    depends_on: [create_commit]
+  - id: find_existing_pull_request
+    adapter: adapter-api
+    depends_on: [push_source_branch]
+  - id: create_pull_request_if_missing
+    adapter: adapter-api
+    depends_on: [find_existing_pull_request]
+  - id: telegram_report
+    adapter: adapter-api
+    depends_on: [create_pull_request_if_missing]
+  - id: done
+    depends_on: [telegram_report]
