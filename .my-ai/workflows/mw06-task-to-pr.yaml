@@ -8,7 +8,6 @@ workflow:
       title: {type: string}
       source_branch: {type: string}
       target_branch: {type: string}
-      commit_title: {type: string}
       readme_append: {type: string}
       pr_title: {type: string}
       pr_body: {type: string}
@@ -41,7 +40,6 @@ workflow:
         title: {from: workflow.input.title}
         source_branch: {from: workflow.input.source_branch}
         target_branch: {from: workflow.input.target_branch}
-        commit_title: {from: workflow.input.commit_title}
         readme_append: {from: workflow.input.readme_append}
         pr_title: {from: workflow.input.pr_title}
         pr_body: {from: workflow.input.pr_body}
