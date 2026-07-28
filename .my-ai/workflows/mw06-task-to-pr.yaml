@@ -18,6 +18,13 @@ workflow:
       github_owner: {type: string}
       github_repo: {type: string}
       github_token: {type: string}
+      codex_mcp_endpoint: {type: string}
+      codex_model: {type: string}
+      codex_provider: {type: string}
+      codex_enabled: {type: boolean}
+      codex_oss: {type: boolean}
+      ai_task_prompt: {type: string}
+      ai_report_prompt: {type: string}
       weather_api_base: {type: string}
       weather_latitude: {type: string}
       weather_longitude: {type: string}
@@ -54,10 +61,10 @@ workflow:
         readme_append: {from: steps.load_mock_task.output.readme_append}
     - id: create_commit
       use: adapter-cli/git-commit@1.0.0
-      needs: [load_mock_task, apply_readme_change]
+      needs: [load_mock_task, apply_readme_change, ai_generate_task_fields]
       input:
         repository: {from: workflow.input.repository}
-        commit_title: {from: steps.load_mock_task.output.commit_title}
+        commit_title: {from: steps.ai_generate_task_fields.output.generated_text}
     - id: push_source_branch
       use: adapter-cli/git-push@1.0.0
       needs: [load_mock_task, create_commit]
@@ -98,20 +105,36 @@ workflow:
         weather_longitude: {from: workflow.input.weather_longitude}
         weather_current_fields: {from: workflow.input.weather_current_fields}
         weather_timezone: {from: workflow.input.weather_timezone}
+    - id: ai_generate_task_fields
+      use: adapter-api/codex-mcp@1.0.0
+      needs: [load_mock_task, get_current_weather]
+      input:
+        codex_mcp_endpoint: {from: workflow.input.codex_mcp_endpoint}
+        codex_model: {from: workflow.input.codex_model}
+        codex_provider: {from: workflow.input.codex_provider}
+        codex_enabled: {from: workflow.input.codex_enabled}
+        codex_oss: {from: workflow.input.codex_oss}
+        prompt: {from: workflow.input.ai_task_prompt}
+        context: {from: steps.get_current_weather.output.weather_summary}
+    - id: ai_generate_report
+      use: adapter-api/codex-mcp@1.0.0
+      needs: [load_mock_task, create_pull_request_if_missing, get_current_weather, ai_generate_task_fields]
+      input:
+        codex_mcp_endpoint: {from: workflow.input.codex_mcp_endpoint}
+        codex_model: {from: workflow.input.codex_model}
+        codex_provider: {from: workflow.input.codex_provider}
+        codex_enabled: {from: workflow.input.codex_enabled}
+        codex_oss: {from: workflow.input.codex_oss}
+        prompt: {from: workflow.input.ai_report_prompt}
+        context: {from: steps.get_current_weather.output.weather_summary}
     - id: telegram_report
       use: adapter-api/telegram-send@1.0.0
-      needs: [load_mock_task, create_commit, create_pull_request_if_missing, get_current_weather]
+      needs: [create_commit, create_pull_request_if_missing, ai_generate_report]
       input:
         telegram_api_base: {from: workflow.input.telegram_api_base}
         telegram_bot_token: {from: workflow.input.telegram_bot_token}
         telegram_chat_id: {from: workflow.input.telegram_chat_id}
-        telegram_prefix: {from: steps.load_mock_task.output.telegram_prefix}
-        task_id: {from: steps.load_mock_task.output.task_id}
-        title: {from: steps.load_mock_task.output.title}
-        source_branch: {from: steps.load_mock_task.output.source_branch}
-        commit_sha: {from: steps.create_commit.output.commit_sha}
-        pr_url: {from: steps.create_pull_request_if_missing.output.pr_url}
-        weather_summary: {from: steps.get_current_weather.output.weather_summary}
+        report_text: {from: steps.ai_generate_report.output.generated_text}
     - id: done
       use: mw06/done@1.0.0
       needs: [telegram_report]
