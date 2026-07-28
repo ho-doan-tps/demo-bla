@@ -1,56 +1,168 @@
-version: 1
-name: mw06-task-to-pr
-description: >-
-  Live task-to-PR delivery. Only the task request is fixture data; Git, GitHub,
-  and Telegram calls are real and require explicit live opt-in.
-live_guard:
-  required: MW06_LIVE=true
-  external_write_guard: MW06_ALLOW_EXTERNAL_WRITES=true
-inputs:
-  task_path:
-    type: string
-    default: demo/.my-ai/tasks/mw06-mock-task.yaml
-  repository_path:
-    type: string
-    required: true
-  github_api_base:
-    type: string
-    required: true
-  github_owner:
-    type: string
-    required: true
-  github_repo:
-    type: string
-    required: true
-  telegram_api_base:
-    type: string
-    required: true
-  telegram_chat_id:
-    type: string
-    required: true
-steps:
-  - id: load_mock_task
-    adapter: local-fixture
-  - id: check_out_source_branch
-    adapter: adapter-cli
-    depends_on: [load_mock_task]
-  - id: apply_readme_change
-    adapter: local-file-edit
-    depends_on: [check_out_source_branch]
-  - id: create_commit
-    adapter: adapter-cli
-    depends_on: [apply_readme_change]
-  - id: push_source_branch
-    adapter: adapter-cli
-    depends_on: [create_commit]
-  - id: find_existing_pull_request
-    adapter: adapter-api
-    depends_on: [push_source_branch]
-  - id: create_pull_request_if_missing
-    adapter: adapter-api
-    depends_on: [find_existing_pull_request]
-  - id: telegram_report
-    adapter: adapter-api
-    depends_on: [create_pull_request_if_missing]
-  - id: done
-    depends_on: [telegram_report]
+schema_version: 1
+workflow:
+  id: mw06-task-to-pr
+  version: 2.0.0
+  input:
+    required:
+      repository: {type: string}
+      github_api_base: {type: string}
+      github_owner: {type: string}
+      github_repo: {type: string}
+      github_token: {type: string}
+      telegram_api_base: {type: string}
+      telegram_bot_token: {type: string}
+      telegram_chat_id: {type: string}
+      codex_mcp_endpoint: {type: string}
+      codex_model: {type: string}
+      codex_provider: {type: string}
+      codex_enabled: {type: boolean}
+      codex_oss: {type: boolean}
+      weather_api_base: {type: string}
+      weather_latitude: {type: string}
+      weather_longitude: {type: string}
+      weather_current_fields: {type: string}
+      weather_timezone: {type: string}
+  steps:
+    - id: get_current_weather
+      use: adapter-api/get-current-weather@1.0.0
+      input:
+        weather_api_base: {from: workflow.input.weather_api_base}
+        weather_latitude: {from: workflow.input.weather_latitude}
+        weather_longitude: {from: workflow.input.weather_longitude}
+        weather_current_fields: {from: workflow.input.weather_current_fields}
+        weather_timezone: {from: workflow.input.weather_timezone}
+
+    - id: build_task_id
+      use: adapter-core/render-template@1.0.0
+      needs: [get_current_weather]
+      input:
+        template: "MW06-{{input.weather_task_seed}}"
+        weather_task_seed: {from: steps.get_current_weather.output.weather_task_seed}
+
+    - id: build_task_prompt
+      use: adapter-core/render-template@1.0.0
+      needs: [get_current_weather, build_task_id]
+      input:
+        template: >-
+          Return JSON only, with exactly these fields: task_id, title,
+          source_branch, target_branch, readme_append, commit_title, pr_title,
+          pr_body, telegram_prefix. Create a realistic small demo task.
+          Use task_id {{input.task_id}}, weather {{input.weather_summary}},
+          source branch prefix mw06/ and target branch main. The README change
+          must be concrete and safe to apply to README.md. PR body must explain
+          the change and include the generated task id.
+        task_id: {from: steps.build_task_id.output.rendered}
+        weather_summary: {from: steps.get_current_weather.output.weather_summary}
+
+    - id: ai_generate_task_fields
+      use: adapter-api/codex-mcp@1.0.0
+      needs: [build_task_prompt, get_current_weather]
+      input:
+        codex_mcp_endpoint: {from: workflow.input.codex_mcp_endpoint}
+        codex_model: {from: workflow.input.codex_model}
+        codex_provider: {from: workflow.input.codex_provider}
+        codex_enabled: {from: workflow.input.codex_enabled}
+        codex_oss: {from: workflow.input.codex_oss}
+        prompt: {from: steps.build_task_prompt.output.rendered}
+        context: {from: steps.get_current_weather.output.weather_summary}
+
+    - id: project_task_fields
+      use: adapter-core/project-json@1.0.0
+      needs: [ai_generate_task_fields]
+      input:
+        generated_text: {from: steps.ai_generate_task_fields.output.generated_text}
+
+    - id: check_out_source_branch
+      use: adapter-cli/git-prepare@1.0.0
+      needs: [project_task_fields]
+      input:
+        repository: {from: workflow.input.repository}
+        source_branch: {from: steps.project_task_fields.output.source_branch}
+        target_branch: {from: steps.project_task_fields.output.target_branch}
+
+    - id: apply_readme_change
+      use: adapter-cli/file-edit@1.0.0
+      needs: [check_out_source_branch, project_task_fields]
+      input:
+        repository: {from: workflow.input.repository}
+        readme_append: {from: steps.project_task_fields.output.readme_append}
+
+    - id: create_commit
+      use: adapter-cli/git-commit@1.0.0
+      needs: [apply_readme_change, project_task_fields]
+      input:
+        repository: {from: workflow.input.repository}
+        commit_title: {from: steps.project_task_fields.output.commit_title}
+
+    - id: push_source_branch
+      use: adapter-cli/git-push@1.0.0
+      needs: [create_commit, project_task_fields]
+      input:
+        repository: {from: workflow.input.repository}
+        source_branch: {from: steps.project_task_fields.output.source_branch}
+
+    - id: find_existing_pull_request
+      use: adapter-api/github-find-pr@1.0.0
+      needs: [push_source_branch, project_task_fields]
+      input:
+        github_api_base: {from: workflow.input.github_api_base}
+        github_owner: {from: workflow.input.github_owner}
+        github_repo: {from: workflow.input.github_repo}
+        github_token: {from: workflow.input.github_token}
+        source_branch: {from: steps.project_task_fields.output.source_branch}
+        target_branch: {from: steps.project_task_fields.output.target_branch}
+
+    - id: create_pull_request_if_missing
+      use: adapter-api/github-create-pr@1.0.0
+      needs: [find_existing_pull_request, project_task_fields]
+      input:
+        github_api_base: {from: workflow.input.github_api_base}
+        github_owner: {from: workflow.input.github_owner}
+        github_repo: {from: workflow.input.github_repo}
+        github_token: {from: workflow.input.github_token}
+        source_branch: {from: steps.project_task_fields.output.source_branch}
+        target_branch: {from: steps.project_task_fields.output.target_branch}
+        pr_title: {from: steps.project_task_fields.output.pr_title}
+        pr_body: {from: steps.project_task_fields.output.pr_body}
+        existing_pr_url: {from: steps.find_existing_pull_request.output.existing_pr_url}
+
+    - id: build_report_prompt
+      use: adapter-core/render-template@1.0.0
+      needs: [create_commit, create_pull_request_if_missing, project_task_fields, get_current_weather]
+      input:
+        template: >-
+          Write a concise Telegram report for the completed MW06 demo task.
+          Include task id, title, commit SHA, PR URL, and weather context.
+          Report only factual values supplied below; do not ask the user what
+          to do. Task {{input.task_id}}: {{input.title}}. Commit
+          {{input.commit_sha}}. PR {{input.pr_url}}. Weather
+          {{input.weather_summary}}.
+        task_id: {from: steps.project_task_fields.output.task_id}
+        title: {from: steps.project_task_fields.output.title}
+        commit_sha: {from: steps.create_commit.output.commit_sha}
+        pr_url: {from: steps.create_pull_request_if_missing.output.pr_url}
+        weather_summary: {from: steps.get_current_weather.output.weather_summary}
+
+    - id: ai_generate_report
+      use: adapter-api/codex-mcp@1.0.0
+      needs: [build_report_prompt]
+      input:
+        codex_mcp_endpoint: {from: workflow.input.codex_mcp_endpoint}
+        codex_model: {from: workflow.input.codex_model}
+        codex_provider: {from: workflow.input.codex_provider}
+        codex_enabled: {from: workflow.input.codex_enabled}
+        codex_oss: {from: workflow.input.codex_oss}
+        prompt: {from: steps.build_report_prompt.output.rendered}
+
+    - id: telegram_report
+      use: adapter-api/telegram-send@1.0.0
+      needs: [ai_generate_report, create_pull_request_if_missing]
+      input:
+        telegram_api_base: {from: workflow.input.telegram_api_base}
+        telegram_bot_token: {from: workflow.input.telegram_bot_token}
+        telegram_chat_id: {from: workflow.input.telegram_chat_id}
+        report_text: {from: steps.ai_generate_report.output.generated_text}
+
+    - id: done
+      use: mw06/done@1.0.0
+      needs: [telegram_report]
