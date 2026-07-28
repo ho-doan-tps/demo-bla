@@ -21,6 +21,8 @@ workflow:
       weather_api_base: {type: string}
       weather_latitude: {type: string}
       weather_longitude: {type: string}
+      weather_current_fields: {type: string}
+      weather_timezone: {type: string}
       telegram_api_base: {type: string}
       telegram_bot_token: {type: string}
       telegram_chat_id: {type: string}
@@ -94,6 +96,8 @@ workflow:
         weather_api_base: {from: workflow.input.weather_api_base}
         weather_latitude: {from: workflow.input.weather_latitude}
         weather_longitude: {from: workflow.input.weather_longitude}
+        weather_current_fields: {from: workflow.input.weather_current_fields}
+        weather_timezone: {from: workflow.input.weather_timezone}
     - id: telegram_report
       use: adapter-api/telegram-send@1.0.0
       needs: [load_mock_task, create_commit, create_pull_request_if_missing, get_current_weather]
