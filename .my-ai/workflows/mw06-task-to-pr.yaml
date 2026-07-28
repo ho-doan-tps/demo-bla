@@ -18,6 +18,9 @@ workflow:
       github_owner: {type: string}
       github_repo: {type: string}
       github_token: {type: string}
+      weather_api_base: {type: string}
+      weather_latitude: {type: string}
+      weather_longitude: {type: string}
       telegram_api_base: {type: string}
       telegram_bot_token: {type: string}
       telegram_chat_id: {type: string}
@@ -84,9 +87,16 @@ workflow:
         existing_pr_url:
           from: steps.find_existing_pull_request.output.existing_pr_url
           optional: true
+    - id: get_current_weather
+      use: adapter-api/get-current-weather@1.0.0
+      needs: [load_mock_task]
+      input:
+        weather_api_base: {from: workflow.input.weather_api_base}
+        weather_latitude: {from: workflow.input.weather_latitude}
+        weather_longitude: {from: workflow.input.weather_longitude}
     - id: telegram_report
       use: adapter-api/telegram-send@1.0.0
-      needs: [load_mock_task, create_commit, create_pull_request_if_missing]
+      needs: [load_mock_task, create_commit, create_pull_request_if_missing, get_current_weather]
       input:
         telegram_api_base: {from: workflow.input.telegram_api_base}
         telegram_bot_token: {from: workflow.input.telegram_bot_token}
@@ -97,6 +107,7 @@ workflow:
         source_branch: {from: steps.load_mock_task.output.source_branch}
         commit_sha: {from: steps.create_commit.output.commit_sha}
         pr_url: {from: steps.create_pull_request_if_missing.output.pr_url}
+        weather_summary: {from: steps.get_current_weather.output.weather_summary}
     - id: done
       use: mw06/done@1.0.0
       needs: [telegram_report]
