@@ -1,0 +1,9 @@
+task_id: MW06-DEMO-001
+title: Add the MW06 live integration marker to the demo README
+source_branch: mw06/demo-001
+target_branch: main
+commit_title: "feat(demo): add MW06 live integration marker"
+readme_append: "\nMW06 live integration marker.\n"
+pr_title: "[MW06-DEMO-001] Add live integration marker"
+pr_body: "Live MW06 verification: mock task request, real Git branch, commit, push, GitHub PR, and Telegram report."
+telegram_prefix: "MW06 live task-to-PR report"
